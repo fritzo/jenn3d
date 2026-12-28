@@ -1,75 +1,37 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for working in the Jenn3D repository.
 
-## Build Commands
+## Web App (`web/`) — Cleanroom TypeScript + WebGL2
 
-### Native Build
-```bash
-# Edit Makefile to set appropriate COMPILE_TYPE (currently set to linux)
-make clean
-make
-```
+Zero runtime dependencies; only `typescript` and `esbuild` in `web/package.json`.
 
-### Web/WASM Build
 ```bash
 cd web
-make clean
-make
+make install     # install typescript + esbuild
+make test        # run math, physics, trail, and exporter tests (node test/math.test.ts)
+make typecheck   # strict tsc --noEmit
+make build       # bundle dist/jenn3d.js + static files (~10 ms)
+make serve       # build and serve at http://localhost:8080
+make deploy      # test + typecheck + build + copy to ../../fritzo.org/www/jenn3d/
 ```
 
-### CMake Build (Alternative)
+### Web Source Layout
+- `web/src/math/linalg.ts`: 4D vectors/matrices, Gram-Schmidt, `cross4`, `buildGeom`, `hopfPhase`
+- `web/src/math/todd_coxeter.ts`: Flat-array Todd-Coxeter Coxeter group & polytope graph builder (with group caching)
+- `web/src/math/catalog.ts`: All 21 families (~180 preset models) and F-key shortcuts
+- `web/src/math/animation.ts`: 6-DOF $SO(4)$ motion, drag channels, spring, flying mode
+- `web/src/math/go_game.ts`: Projective Go board state, group highlighting, undo/redo
+- `web/src/math/trail.ts`: Line, ribbon, and tube flying trails in $S^3$
+- `web/src/render/shaders.ts`: GLSL ES 3.00 shaders (sphere impostors, geodesic tubes, line-art ribbons, Beer-Lambert faces, trails, accumulation/DoF post-process)
+- `web/src/render/geometry.ts`: Unit cylinder/ribbon templates and $S^3$ concentric face mesh builder
+- `web/src/render/renderer.ts`: WebGL2 renderer with HiDPI MSAA, stereo, `RGBA16F` accumulation buffer, picking, and PNG capture
+- `web/src/render/exporter.ts`: Client-side Binary STL and `.graph` exporters
+- `web/src/main.ts`, `web/src/index.html`, `web/src/style.css`: Interactive floating-HUD app
+
+## Legacy Native C++ Build (Repository Root)
+
 ```bash
-# Release build
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-
-# Debug build  
-cmake -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-
-# WebAssembly build
-cd web
-mkdir -p build
-emcmake cmake -S .. -B build
-cmake --build build -j
+# Edit Makefile to set COMPILE_TYPE, then:
+make clean && make
 ```
-
-## Architecture Overview
-
-Jenn3D is a C++ application for visualizing quotients of Cayley graphs of finite Coxeter groups. The core architecture consists of:
-
-### Mathematical Engine
-- **todd_coxeter.C/h**: Implements Todd-Coxeter algorithm for building graphs from Coxeter group presentations
-- **linalg.C/h**: Linear algebra operations for 4D hypersphere embedding
-- **polytopes.C/h**: Manages polytope definitions and properties
-
-### Graphics Pipeline
-- **projection.C/h**: Stereographic projection from 4D hypersphere to 3D euclidean space
-- **drawing.C/h**: OpenGL rendering with support for vertices, edges, faces, and solid rendering
-- **animation.C/h**: Handles 6-degree-of-freedom rotations in 4D space
-- **trail.C/h**: Motion trail visualization
-
-### User Interface
-- **main.C/h**: GLUT-based main loop and event handling
-- **menus.C/h**: Interactive menu system
-- **go_game.C/h**: Game-like interaction modes
-
-### Platform Support
-- **glut_wasm.h**: WebAssembly/Emscripten compatibility layer
-- **aligned_alloc.C/h**: Memory alignment utilities for performance
-- **aligned_vect.h**: Vectorized operations support
-
-### Key Data Flow
-1. Coxeter group parameters → Todd-Coxeter algorithm → Graph structure
-2. Graph embedding → 4D hypersphere coordinates  
-3. 4D coordinates → Stereographic projection → 3D visualization
-4. User input → 4D rotations → Real-time animation updates
-
-## Development Notes
-
-- Primary language: C++ with OpenGL/GLUT for graphics
-- Supports both native compilation and WebAssembly via Emscripten
-- libpng dependency is optional (controlled by HAVE_PNG in Makefile)
-- Debug builds use DEBUG_LEVEL=2, release builds use DEBUG_LEVEL=0
-- The web version builds to `web/jenn3d.js` and `web/jenn3d.wasm`
