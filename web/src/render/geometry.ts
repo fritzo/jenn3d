@@ -146,7 +146,7 @@ export function buildFaceMesh(
     if (subdivs <= 1) {
       totalVerts += 1 + N;
       totalTris += N;
-      totalLines += N;
+      totalLines += 2 * N;
     } else {
       // Center (1) + rings s=1..subdivs each having N*s vertices
       const vertsF = 1 + (N * subdivs * (subdivs + 1)) / 2;
@@ -154,8 +154,8 @@ export function buildFaceMesh(
       const trisF = N * subdivs * subdivs;
       totalVerts += vertsF;
       totalTris += trisF;
-      // Outer perimeter + spoke lines for clean wireframe
-      totalLines += N * subdivs + N;
+      // Exact unique triangle edges of the face mesh: N * (3*subdivs^2 + subdivs) / 2
+      totalLines += (N * (3 * subdivs * subdivs + subdivs)) / 2;
     }
   }
 
@@ -236,6 +236,8 @@ export function buildFaceMesh(
         indices[iCursor++] = b;
         wireIndices[wCursor++] = a;
         wireIndices[wCursor++] = b;
+        wireIndices[wCursor++] = centerIdx;
+        wireIndices[wCursor++] = a;
       }
       faceRanges[f * 2 + 1] = N * 3;
       continue;
@@ -272,9 +274,23 @@ export function buildFaceMesh(
     // Center fan -> ring 1
     const r1 = ringStarts[1];
     for (let n = 0; n < N; ++n) {
+      const a = r1 + n;
+      const b = r1 + ((n + 1) % N);
       indices[iCursor++] = centerIdx;
-      indices[iCursor++] = r1 + n;
-      indices[iCursor++] = r1 + ((n + 1) % N);
+      indices[iCursor++] = a;
+      indices[iCursor++] = b;
+      wireIndices[wCursor++] = centerIdx;
+      wireIndices[wCursor++] = a;
+    }
+
+    // Concentric ring perimeters for all rings s = 1..subdivs
+    for (let s = 1; s <= subdivs; ++s) {
+      const start = ringStarts[s];
+      const len = N * s;
+      for (let k = 0; k < len; ++k) {
+        wireIndices[wCursor++] = start + k;
+        wireIndices[wCursor++] = start + ((k + 1) % len);
+      }
     }
 
     // Concentric annuli between ring s (len N*s) and ring s+1 (len N*(s+1))
@@ -285,6 +301,10 @@ export function buildFaceMesh(
       const outerTotal = N * (s + 1);
 
       for (let n = 0; n < N; ++n) {
+        // Corner spoke for this sector
+        wireIndices[wCursor++] = innerStart + n * s;
+        wireIndices[wCursor++] = outerStart + n * (s + 1);
+
         for (let t = 0; t < s; ++t) {
           const in0 = innerStart + (n * s + t);
           const in1 = innerStart + ((n * s + t + 1) % innerTotal);
@@ -301,6 +321,12 @@ export function buildFaceMesh(
           indices[iCursor++] = out1;
           indices[iCursor++] = in1;
 
+          // Unique cross-ring triangle edges
+          wireIndices[wCursor++] = in0;
+          wireIndices[wCursor++] = out1;
+          wireIndices[wCursor++] = in1;
+          wireIndices[wCursor++] = out1;
+
           // Final extra triangle at the corner of each sector
           if (t === s - 1) {
             indices[iCursor++] = out1;
@@ -309,18 +335,6 @@ export function buildFaceMesh(
           }
         }
       }
-    }
-
-    // Clean wireframe: outer perimeter ring + radial spokes to corners
-    const outerRing = ringStarts[subdivs];
-    const outerLen = N * subdivs;
-    for (let k = 0; k < outerLen; ++k) {
-      wireIndices[wCursor++] = outerRing + k;
-      wireIndices[wCursor++] = outerRing + ((k + 1) % outerLen);
-    }
-    for (let n = 0; n < N; ++n) {
-      wireIndices[wCursor++] = centerIdx;
-      wireIndices[wCursor++] = outerRing + n * subdivs;
     }
 
     faceRanges[f * 2 + 1] = iCursor - faceRanges[f * 2 + 0];

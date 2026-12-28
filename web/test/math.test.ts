@@ -10,6 +10,7 @@ import { Animator } from "../src/math/animation.ts";
 import { GoBoard, GO_BLACK, GO_WHITE } from "../src/math/go_game.ts";
 import { TrailSystem } from "../src/math/trail.ts";
 import { exportBinarySTL, exportGraphText } from "../src/render/exporter.ts";
+import { buildFaceMesh } from "../src/render/geometry.ts";
 
 test("Coxeter groups have exact orders and satisfy all relations", () => {
   const cases: Array<[string, number[], number]> = [
@@ -231,4 +232,28 @@ test("Binary STL and Graph exporters produce valid output", () => {
   const numTris = view.getUint32(80, true);
   assert.ok(numTris > 1000, `Expected >1000 triangles in 5-cell STL, got ${numTris}`);
   assert.equal(buf.byteLength, 84 + numTris * 50);
+});
+
+test("Face wireframe indices match exact unique triangle edges", () => {
+  const graph = buildPolytopeGraph(decodePolytopeCode(322323234)); // 5-cell: 10 triangular faces
+  for (const subdivs of [1, 3, 7]) {
+    const mesh = buildFaceMesh(graph, subdivs);
+    const triEdges = new Set<string>();
+    for (let i = 0; i < mesh.indices.length; i += 3) {
+      const a = mesh.indices[i], b = mesh.indices[i + 1], c = mesh.indices[i + 2];
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+        triEdges.add(u < v ? `${u},${v}` : `${v},${u}`);
+      }
+    }
+    const wireEdges = new Set<string>();
+    for (let i = 0; i < mesh.wireIndices.length; i += 2) {
+      const u = mesh.wireIndices[i], v = mesh.wireIndices[i + 1];
+      wireEdges.add(u < v ? `${u},${v}` : `${v},${u}`);
+    }
+    assert.equal(mesh.wireIndices.length / 2, wireEdges.size, `subdivs=${subdivs}: no duplicate wire edges`);
+    assert.equal(wireEdges.size, triEdges.size, `subdivs=${subdivs}: wire edges == tri edges`);
+    for (const e of triEdges) {
+      assert.ok(wireEdges.has(e), `subdivs=${subdivs}: missing wire edge ${e}`);
+    }
+  }
 });
