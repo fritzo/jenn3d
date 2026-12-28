@@ -5,6 +5,8 @@
 .vscode
 .DS_Store
 
+web/node_modules
+web/dist
 web/jenn3d.js
 web/jenn3d.wasm
 build

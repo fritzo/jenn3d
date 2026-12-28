@@ -1,0 +1,17 @@
+{
+  "name": "jenn3d-web",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "High-performance WebGL2 visualizer for 4D Coxeter polytopes",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/main.ts --bundle --minify --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js && cp src/index.html src/style.css favicon.ico dist/",
+    "dev": "esbuild src/main.ts --bundle --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js --watch",
+    "test": "node test/math.test.ts"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
