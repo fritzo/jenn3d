@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Jenn3D — 4D Coxeter Polytopes</title>
+  <link rel="icon" href="favicon.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="canvas" tabindex="0"></canvas>
+
+  <!-- Minimal top-left title & quick menu toggle -->
+  <header class="hud-brand">
+    <button id="btn-panel" class="hud-pill hud-primary" title="Toggle Controls (Tab)">
+      <span class="brand-name">Jenn3D</span>
+      <span id="active-model-label" class="brand-model">24-cell</span>
+      <span class="chev">▾</span>
+    </button>
+    <div id="stats-badge" class="hud-pill hud-stats" title="Vertices · Edges · Faces · FPS"></div>
+  </header>
+
+  <!-- Top-right quick links & actions -->
+  <nav class="hud-links">
+    <button id="btn-pause" class="hud-pill" title="Pause / Shoot DoF (p)">Pause</button>
+    <button id="btn-drift" class="hud-pill" title="Toggle Free Drift (Space)">Drift</button>
+    <button id="btn-help" class="hud-pill" title="Keyboard Shortcuts (?)">?</button>
+    <a class="hud-pill" href="about.html" title="About, Math FAQ, Downloads & Legacy Site">About</a>
+    <a class="hud-pill" href="polytopes/index.html" title="Catalog of Uniform Polytopes">Catalog</a>
+    <a class="hud-pill" href="https://github.com/fritzo/jenn3d" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+
+  <!-- Bottom-center drag plane bar (essential for 1-button trackpads & touch) -->
+  <div class="hud-dragbar" role="group" aria-label="4D Rotation Drag Plane">
+    <button class="drag-btn active" data-drag="0" title="Left-drag: Rotate XZ / YZ (or steer when flying)">Pitch / Yaw</button>
+    <button class="drag-btn" data-drag="2" title="Right-drag or Ctrl-drag: Rotate XW / YW (inside-out 4D!)">XW / YW</button>
+    <button class="drag-btn" data-drag="1" title="Middle-drag or Alt-drag: Rotate XY / ZW">Roll / ZW</button>
+    <button class="drag-btn" data-drag="pan" title="Shift-drag: Pan viewport">Pan</button>
+  </div>
+
+  <!-- Collapsible control drawer -->
+  <aside id="panel" class="panel" aria-label="Jenn3D Controls">
+    <div class="panel-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="models">Models</button>
+      <button class="tab-btn" data-tab="style">Style</button>
+      <button class="tab-btn" data-tab="motion">Motion</button>
+      <button class="tab-btn" data-tab="camera">Camera</button>
+      <button class="tab-btn" data-tab="custom">Custom</button>
+    </div>
+
+    <!-- MODELS TAB -->
+    <section class="tab-pane active" data-pane="models">
+      <input id="model-search" class="search-input" type="search" placeholder="Search 180+ polytopes (e.g. 120-cell, torus, maze)..." autocomplete="off" />
+      <div id="model-list" class="model-list"></div>
+    </section>
+
+    <!-- STYLE TAB -->
+    <section class="tab-pane" data-pane="style">
+      <div class="section-label">Visibility</div>
+      <div class="toggle-grid">
+        <button class="ctrl-btn active" data-toggle="drawFaces">Faces <kbd>f</kbd></button>
+        <button class="ctrl-btn active" data-toggle="drawEdges">Edges <kbd>e</kbd></button>
+        <button class="ctrl-btn active" data-toggle="drawVerts">Vertices <kbd>v</kbd></button>
+        <button class="ctrl-btn" data-toggle="gridOn">Go Board <kbd>d</kbd></button>
+      </div>
+
+      <div class="section-label">Rendering Mode</div>
+      <div class="toggle-grid">
+        <button class="ctrl-btn active" data-toggle="fancy">Solid 3D <kbd>l</kbd></button>
+        <button class="ctrl-btn active" data-toggle="curved">Curved S³ <kbd>L</kbd></button>
+        <button class="ctrl-btn" data-toggle="wireframe">Wireframe <kbd>w</kbd></button>
+        <button class="ctrl-btn" data-toggle="hazy">Depth Fog <kbd>H</kbd></button>
+      </div>
+
+      <div class="section-label">Edge Thickness <span id="val-thickness" class="val-readout"></span></div>
+      <div class="slider-row">
+        <button class="step-btn" id="btn-thinner" title="Thinner (-)">−</button>
+        <input id="slider-thickness" type="range" min="-2.2" max="1.6" step="0.02" value="0" />
+        <button class="step-btn" id="btn-fatter" title="Fatter (+)">+</button>
+      </div>
+
+      <div class="section-label">Projective Go / Vertex Painting</div>
+      <p class="hint">Enable <strong>Go Board</strong> (<kbd>d</kbd>) then click vertices to place/remove stones. <kbd>←</kbd>/<kbd>→</kbd> undo/redo.</p>
+      <div class="btn-row">
+        <button class="ctrl-btn" id="btn-go-back">Undo <kbd>←</kbd></button>
+        <button class="ctrl-btn" id="btn-go-fwd">Redo <kbd>→</kbd></button>
+      </div>
+    </section>
+
+    <!-- MOTION TAB -->
+    <section class="tab-pane" data-pane="motion">
+      <div class="section-label">4D Physics</div>
+      <div class="toggle-grid">
+        <button class="ctrl-btn" data-action="toggleStopped" id="btn-brakes">Free Drift <kbd>Space</kbd></button>
+        <button class="ctrl-btn" data-action="toggleDrifting" id="btn-nodrag">Zero Drag <kbd>D</kbd></button>
+        <button class="ctrl-btn" data-action="toggleCentered" id="btn-spring">Spring <kbd>c</kbd></button>
+        <button class="ctrl-btn" data-action="toggleFlying" id="btn-flying">Fly Mode <kbd>y</kbd></button>
+      </div>
+
+      <div class="btn-row">
+        <button class="ctrl-btn" data-action="setCenter">Tare Spring <kbd>C</kbd></button>
+        <button class="ctrl-btn" data-action="invert">Flip Spring <kbd>i</kbd></button>
+      </div>
+
+      <div class="section-label">Speed <span id="val-speed" class="val-readout">1.0×</span></div>
+      <div class="btn-row">
+        <button class="ctrl-btn" data-action="slowDown">Slower <kbd>s</kbd></button>
+        <button class="ctrl-btn" data-action="speedUp">Faster <kbd>S</kbd></button>
+        <button class="ctrl-btn" data-action="resetMotion">Reset <kbd>x</kbd></button>
+      </div>
+
+      <div class="section-label">Flying &amp; Trails</div>
+      <div class="btn-row">
+        <button class="ctrl-btn" data-action="flyFwd">Accel +</button>
+        <button class="ctrl-btn" data-action="flyBack">Accel −</button>
+      </div>
+      <div class="toggle-grid">
+        <button class="ctrl-btn" data-trail="line">Trail Line</button>
+        <button class="ctrl-btn" data-trail="ribbon">Ribbon <kbd>t</kbd></button>
+        <button class="ctrl-btn" data-trail="tube">Trail Tube</button>
+        <button class="ctrl-btn" data-action="breakTrail">Break <kbd>T</kbd></button>
+      </div>
+      <div class="btn-row">
+        <button class="ctrl-btn" data-action="pauseTrail" id="btn-pause-trail">Pause Trail</button>
+        <button class="ctrl-btn" data-action="flipVisibility">Hide Model</button>
+      </div>
+    </section>
+
+    <!-- CAMERA & EXPORT TAB -->
+    <section class="tab-pane" data-pane="camera">
+      <div class="section-label">Optics &amp; Accumulation Buffer</div>
+      <div class="toggle-grid">
+        <button class="ctrl-btn" data-toggle="motionBlur">DoF / Blur <kbd>b</kbd></button>
+        <button class="ctrl-btn" data-toggle="highQuality">High Quality <kbd>q</kbd></button>
+        <button class="ctrl-btn" data-toggle="reverseColors">Invert <kbd>r</kbd></button>
+        <button class="ctrl-btn" data-toggle="highContrast">Hi-Contrast <kbd>K</kbd></button>
+        <button class="ctrl-btn" data-toggle="inStereo">Stereo 3D <kbd>2</kbd></button>
+        <button class="ctrl-btn" data-action="fullscreen">Fullscreen <kbd>F</kbd></button>
+      </div>
+
+      <div class="section-label">Aperture <span id="val-aperture" class="val-readout">0.010</span></div>
+      <div class="slider-row">
+        <input id="slider-aperture" type="range" min="0.001" max="0.08" step="0.001" value="0.01" />
+      </div>
+
+      <div class="section-label">Focus Depth <span id="val-focus" class="val-readout">-0.50</span></div>
+      <div class="slider-row">
+        <input id="slider-focus" type="range" min="-1.3" max="1.3" step="0.02" value="-0.5" />
+      </div>
+
+      <div class="btn-row">
+        <button class="ctrl-btn" data-action="zoomIn">Zoom In <kbd>↑</kbd></button>
+        <button class="ctrl-btn" data-action="zoomOut">Zoom Out <kbd>↓</kbd></button>
+        <button class="ctrl-btn" data-action="resetLens">Reset Lens <kbd>X</kbd></button>
+      </div>
+
+      <div class="section-label">Capture PNG</div>
+      <div class="btn-row">
+        <button class="ctrl-btn" data-capture="1">1×</button>
+        <button class="ctrl-btn" data-capture="2">2×</button>
+        <button class="ctrl-btn" data-capture="4">4×</button>
+      </div>
+
+      <div class="section-label">Export 3D / Graph</div>
+      <div class="btn-row">
+        <button class="ctrl-btn" id="btn-export-stl">Export STL <kbd>g</kbd></button>
+        <button class="ctrl-btn" id="btn-export-graph">Export Graph <kbd>G</kbd></button>
+      </div>
+    </section>
+
+    <!-- CUSTOM COXETER TAB -->
+    <section class="tab-pane" data-pane="custom">
+      <div class="section-label">Coxeter Matrix (Upper Triangle)</div>
+      <p class="hint">Orders of pairwise products (sᵢsⱼ)^mᵢⱼ = 1 for finite 4-generator Coxeter groups.</p>
+      <div class="coxeter-grid">
+        <label>c₁₂ <input id="cx-0" type="number" min="2" max="12" value="3" /></label>
+        <label>c₁₃ <input id="cx-1" type="number" min="2" max="12" value="2" /></label>
+        <label>c₁₄ <input id="cx-2" type="number" min="2" max="12" value="2" /></label>
+        <label>c₂₃ <input id="cx-3" type="number" min="2" max="12" value="4" /></label>
+        <label>c₂₄ <input id="cx-4" type="number" min="2" max="12" value="2" /></label>
+        <label>c₃₄ <input id="cx-5" type="number" min="2" max="12" value="3" /></label>
+      </div>
+
+      <div class="section-label">Vertex Stabilizer Generators</div>
+      <div class="check-row">
+        <label><input type="checkbox" id="stab-0" /> g₁</label>
+        <label><input type="checkbox" id="stab-1" checked /> g₂</label>
+        <label><input type="checkbox" id="stab-2" checked /> g₃</label>
+        <label><input type="checkbox" id="stab-3" checked /> g₄</label>
+      </div>
+
+      <div class="section-label">Weights (w₁, w₂, w₃, w₄)</div>
+      <div class="weights-grid">
+        <input id="wt-0" type="number" min="1" max="9" value="1" />
+        <input id="wt-1" type="number" min="1" max="9" value="1" />
+        <input id="wt-2" type="number" min="1" max="9" value="1" />
+        <input id="wt-3" type="number" min="1" max="9" value="1" />
+      </div>
+
+      <button id="btn-apply-custom" class="ctrl-btn primary-action">Build Custom Polytope</button>
+      <div id="custom-error" class="error-msg"></div>
+    </section>
+  </aside>
+
+  <!-- Keyboard shortcuts modal -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Jenn3D Controls &amp; Shortcuts</h3>
+        <button id="btn-close-help" class="icon-close">✕</button>
+      </div>
+      <div class="help-cols">
+        <div>
+          <h4>Mouse &amp; Touch</h4>
+          <ul>
+            <li><b>Left-drag</b>: Rotate XZ / YZ (steer in fly mode)</li>
+            <li><b>Right / Ctrl-drag</b>: Rotate XW / YW (4D inside-out)</li>
+            <li><b>Middle / Alt-drag</b>: Rotate XY / ZW</li>
+            <li><b>Shift-drag</b>: Pan viewport</li>
+            <li><b>Scroll / Pinch</b>: Zoom in / out</li>
+          </ul>
+          <h4>Models</h4>
+          <ul>
+            <li><kbd>F1</kbd>–<kbd>F6</kbd>: 5, 8, 16, 24, 120, 600-cell</li>
+            <li><kbd>F7</kbd>: 18×18 Torus</li>
+            <li><kbd>F8</kbd>–<kbd>F12</kbd>: 333, Y, 334, 343, 335 Cayley</li>
+            <li><kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F12</kbd>: 3-3-5 quotients</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Motion &amp; Style</h4>
+          <ul>
+            <li><kbd>Space</kbd> / <kbd>D</kbd>: Free drift / Zero drag</li>
+            <li><kbd>c</kbd> / <kbd>C</kbd> / <kbd>i</kbd>: Spring / Tare / Flip</li>
+            <li><kbd>y</kbd> / <kbd>t</kbd> / <kbd>T</kbd>: Fly / Trail / Break</li>
+            <li><kbd>s</kbd> / <kbd>S</kbd> / <kbd>x</kbd>: Slower / Faster / Reset</li>
+            <li><kbd>v</kbd> <kbd>e</kbd> <kbd>f</kbd>: Vertices / Edges / Faces</li>
+            <li><kbd>l</kbd> <kbd>L</kbd> <kbd>w</kbd> <kbd>H</kbd>: Line-art / Curved / Wire / Fog</li>
+            <li><kbd>+</kbd> / <kbd>-</kbd>: Thicker / Thinner tubes</li>
+          </ul>
+          <h4>Camera &amp; Export</h4>
+          <ul>
+            <li><kbd>b</kbd> / <kbd>p</kbd>: DoF Blur / Pause (shoot still)</li>
+            <li><kbd>a</kbd>/<kbd>A</kbd>, <kbd>n</kbd>/<kbd>N</kbd>: Aperture / Focus</li>
+            <li><kbd>q</kbd> <kbd>r</kbd> <kbd>K</kbd> <kbd>1</kbd>/<kbd>2</kbd>: Quality / Invert / Contrast / Stereo</li>
+            <li><kbd>g</kbd> / <kbd>G</kbd>: Export STL / Graph</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="jenn3d.js"></script>
+</body>
+</html>
