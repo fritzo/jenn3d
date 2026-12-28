@@ -6,7 +6,7 @@
   "description": "High-performance WebGL2 visualizer for 4D Coxeter polytopes",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "esbuild src/main.ts --bundle --minify --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js && cp src/index.html src/style.css favicon.ico dist/",
+    "build": "esbuild src/main.ts --bundle --minify --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js && cp src/index.html src/style.css favicon.ico social.png dist/",
     "dev": "esbuild src/main.ts --bundle --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js --watch",
     "test": "node test/math.test.ts"
   },

@@ -15,7 +15,7 @@ typecheck:
 build:
 	mkdir -p dist
 	./node_modules/.bin/esbuild src/main.ts --bundle --minify --sourcemap --format=esm --target=es2022 --outfile=dist/jenn3d.js
-	cp src/index.html src/style.css favicon.ico dist/
+	cp src/index.html src/style.css favicon.ico social.png dist/
 
 test:
 	node test/math.test.ts
@@ -32,7 +32,7 @@ deploy: test typecheck build
 		echo "Archiving legacy index.html -> about.html"; \
 		cp "$(FRITZO_ORG_DIR)/index.html" "$(FRITZO_ORG_DIR)/about.html"; \
 	fi
-	cp dist/index.html dist/style.css dist/jenn3d.js dist/jenn3d.js.map dist/favicon.ico "$(FRITZO_ORG_DIR)/"
+	cp dist/index.html dist/style.css dist/jenn3d.js dist/jenn3d.js.map dist/favicon.ico dist/social.png "$(FRITZO_ORG_DIR)/"
 	@echo "Deployed static bundle to $(FRITZO_ORG_DIR)/"
 
 clean:
