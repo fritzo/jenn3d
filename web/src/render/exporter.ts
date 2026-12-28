@@ -89,8 +89,8 @@ export function exportBinarySTL(
 
   // 1. Export vertex spheres
   if (settings.drawVerts) {
-    const latSteps = hq ? 14 : 8;
-    const lonSteps = hq ? 24 : 14;
+    const latSteps = hq ? 18 : 12;
+    const lonSteps = hq ? 32 : 20;
     for (let v = 0; v < ord; ++v) {
       const st = goBoard.states[v];
       if (!settings.gridOn && st === 0) continue;
@@ -133,8 +133,8 @@ export function exportBinarySTL(
 
   // 2. Export geodesic edge tubes
   if (settings.drawEdges) {
-    const segU = !settings.curved ? 1 : hq ? 16 : 8;
-    const segV = hq ? 16 : 10;
+    const segU = !settings.curved ? 1 : hq ? 22 : 12;
+    const segV = hq ? 22 : 14;
     const cosTab = new Float64Array(segV + 1);
     const sinTab = new Float64Array(segV + 1);
     for (let j = 0; j <= segV; ++j) {

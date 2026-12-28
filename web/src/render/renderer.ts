@@ -522,21 +522,21 @@ export class JennRenderer {
     const E = this.graph.numEdges;
     const hq = settings.highQuality;
 
-    // Adaptive tube tessellation so even 28,800-edge H4 Cayley graphs fly at 60-120fps
+    // Adaptive tube tessellation (~2x polygon density across both low and high quality)
     let segU: number;
     let segV: number;
     if (!settings.curved) {
       segU = 1;
-      segV = hq ? 16 : 12;
+      segV = hq ? 24 : 16;
     } else if (E <= 1500) {
-      segU = hq ? 28 : 16;
-      segV = hq ? 18 : 12;
+      segU = hq ? 40 : 24;
+      segV = hq ? 26 : 18;
     } else if (E <= 8000) {
-      segU = hq ? 16 : 10;
-      segV = hq ? 14 : 10;
+      segU = hq ? 24 : 14;
+      segV = hq ? 20 : 14;
     } else {
-      segU = hq ? 10 : 6;
-      segV = hq ? 10 : 8;
+      segU = hq ? 14 : 9;
+      segV = hq ? 14 : 12;
     }
 
     const gl = this.gl;
@@ -554,7 +554,7 @@ export class JennRenderer {
       this.tubeSegV = segV;
     }
 
-    const rSegU = !settings.curved ? 1 : E <= 4000 ? (hq ? 24 : 14) : hq ? 12 : 8;
+    const rSegU = !settings.curved ? 1 : E <= 4000 ? (hq ? 34 : 20) : hq ? 18 : 12;
     if (rSegU !== this.ribbonSegU) {
       const rTpl = buildRibbonTemplate(rSegU);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ribbonMeshVbo);
