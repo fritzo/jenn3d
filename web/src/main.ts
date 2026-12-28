@@ -478,9 +478,9 @@ document.getElementById("btn-apply-custom")!.addEventListener("click", () => {
 
 // Pointer / Mouse / Touch interaction
 function resolveChannel(e: PointerEvent): number | "pan" {
-  if (e.shiftKey) return "pan";
-  if (e.button === 2 || e.ctrlKey) return 2; // XW / YW
-  if (e.button === 1 || e.altKey) return 1; // XY / ZW
+  if (e.ctrlKey) return "pan";
+  if (e.shiftKey || e.button === 2) return 2; // XW / YW
+  if (e.altKey || e.button === 1) return 1; // XY / ZW
   if (activeDragMode === "pan") return "pan";
   return parseInt(activeDragMode, 10);
 }
