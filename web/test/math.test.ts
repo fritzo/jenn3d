@@ -8,6 +8,8 @@ import {
 import { ALL_MODELS, MODEL_BY_ID, presetToSpec } from "../src/math/catalog.ts";
 import { Animator } from "../src/math/animation.ts";
 import { GoBoard, GO_BLACK, GO_WHITE } from "../src/math/go_game.ts";
+import { TrailSystem } from "../src/math/trail.ts";
+import { exportBinarySTL, exportGraphText } from "../src/render/exporter.ts";
 
 test("Coxeter groups have exact orders and satisfy all relations", () => {
   const cases: Array<[string, number[], number]> = [
@@ -179,4 +181,54 @@ test("GoBoard supports stone placement, group highlighting, and undo/redo", () =
   assert.equal(go.state(0), GO_WHITE);
   go.back();
   assert.equal(go.state(0), 0);
+});
+
+test("TrailSystem builds valid line, ribbon, and tube vertex buffers", () => {
+  const anim = new Animator();
+  anim.toggleFlying();
+  for (const style of ["line", "ribbon", "tube"] as const) {
+    const trail = new TrailSystem(style);
+    for (let i = 0; i < 20; ++i) {
+      anim.drift(1 / 60);
+      trail.addPoint(anim.theta, anim.time);
+    }
+    const data = trail.buildRenderData(anim.time);
+    assert.equal(data.mode, style);
+    assert.equal(data.strips.length, 1);
+    assert.ok(data.strips[0].count > 10, `${style} trail should have >10 verts`);
+    assert.equal(data.strips[0].vertices.length, data.strips[0].count * 5);
+  }
+});
+
+test("Binary STL and Graph exporters produce valid output", () => {
+  const graph = buildPolytopeGraph(decodePolytopeCode(322323234)); // 5-cell
+  const go = new GoBoard(graph);
+  const anim = new Animator();
+
+  const txt = exportGraphText(graph);
+  assert.ok(txt.startsWith("GRAPH\n5 VERTICES\n10 EDGES\n"));
+
+  const buf = exportBinarySTL(graph, go, anim.theta, {
+    drawVerts: true,
+    drawEdges: true,
+    drawFaces: true,
+    fancy: true,
+    curved: true,
+    wireframe: false,
+    hazy: false,
+    highQuality: false,
+    gridOn: false,
+    inStereo: false,
+    motionBlur: false,
+    highContrast: false,
+    reverseColors: false,
+    apertureSize: 0.01,
+    focusDepth: -0.5,
+    tubeRad: graph.defaultTubeRad,
+    coating: 0.05,
+  });
+  const view = new DataView(buf);
+  const numTris = view.getUint32(80, true);
+  assert.ok(numTris > 1000, `Expected >1000 triangles in 5-cell STL, got ${numTris}`);
+  assert.equal(buf.byteLength, 84 + numTris * 50);
 });

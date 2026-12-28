@@ -117,10 +117,10 @@ export function chooseFaceSubdivs(
   curved: boolean,
 ): number {
   if (!curved) return 1;
-  if (ordF <= 120) return highQuality ? 10 : 7;
-  if (ordF <= 1400) return highQuality ? 8 : 5;
-  if (ordF <= 5000) return highQuality ? 5 : 3;
-  return highQuality ? 3 : 2;
+  if (ordF <= 120) return highQuality ? 14 : 10;
+  if (ordF <= 1400) return highQuality ? 10 : 7;
+  if (ordF <= 5000) return highQuality ? 7 : 5;
+  return highQuality ? 4 : 3;
 }
 
 /**

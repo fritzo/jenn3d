@@ -30,6 +30,45 @@ html, body {
   user-select: none;
 }
 
+body.dark-hud {
+  --bg-glass: rgba(18, 22, 32, 0.78);
+  --bg-glass-hover: rgba(28, 34, 48, 0.92);
+  --border: rgba(255, 255, 255, 0.14);
+  --text: #eef3fa;
+  --muted: #9aaac2;
+  --accent: #5aa3ff;
+  --accent-bg: rgba(90, 163, 255, 0.2);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  background: #000000;
+}
+
+body.dark-hud .panel-tabs {
+  background: rgba(10, 14, 22, 0.75);
+}
+
+body.dark-hud .tab-btn.active,
+body.dark-hud .ctrl-btn,
+body.dark-hud .step-btn,
+body.dark-hud .search-input,
+body.dark-hud .family-group,
+body.dark-hud .coxeter-grid input,
+body.dark-hud .weights-grid input {
+  background: rgba(28, 34, 48, 0.85);
+  color: var(--text);
+}
+
+body.dark-hud .ctrl-btn.active,
+body.dark-hud .primary-action,
+body.dark-hud .drag-btn.active,
+body.dark-hud .hud-pill.active {
+  background: var(--accent);
+  color: #0b111c;
+}
+
+body.dark-hud .modal-card {
+  background: rgba(20, 25, 36, 0.96);
+}
+
 #canvas {
   display: block;
   width: 100vw;

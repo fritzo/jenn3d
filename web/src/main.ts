@@ -13,12 +13,14 @@ import {
   type ModelPreset,
 } from "./math/catalog.ts";
 import { GO_BLACK, GO_EMPTY, GO_WHITE, GoBoard } from "./math/go_game.ts";
+import { TrailSystem, type TrailStyle } from "./math/trail.ts";
 import {
   buildPolytopeGraph,
   decodePolytopeCode,
   type PolytopeGraph,
   type PolytopeSpec,
 } from "./math/todd_coxeter.ts";
+import { exportBinarySTL, exportGraphText } from "./render/exporter.ts";
 import { JennRenderer, type RenderSettings } from "./render/renderer.ts";
 
 const BORDER_RADIUS = 1.8;
@@ -53,8 +55,9 @@ const settings: RenderSettings = {
 
 let currentGraph: PolytopeGraph;
 let currentGo: GoBoard;
-let currentPresetId = "24-cell";
-let currentModelName = "24-cell";
+let currentTrail: TrailSystem | null = null;
+let currentPresetId = "120-cell";
+let currentModelName = "120-cell";
 let paused = false;
 let baseTubeRad = 0.04;
 
@@ -81,14 +84,39 @@ const valAperture = document.getElementById("val-aperture")!;
 const sliderFocus = document.getElementById("slider-focus") as HTMLInputElement;
 const valFocus = document.getElementById("val-focus")!;
 const valSpeed = document.getElementById("val-speed")!;
+const valCoating = document.getElementById("val-coating")!;
 const helpModal = document.getElementById("help-modal")!;
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function syncCustomInputs(spec: PolytopeSpec): void {
+  for (let i = 0; i < 6; ++i) {
+    const el = document.getElementById(`cx-${i}`) as HTMLInputElement | null;
+    if (el) el.value = String(spec.coxeter[i]);
+  }
+  const stabSet = new Set(spec.vCogens.filter((w) => w.length === 1).map((w) => w[0]));
+  for (let i = 0; i < 4; ++i) {
+    const el = document.getElementById(`stab-${i}`) as HTMLInputElement | null;
+    if (el) el.checked = stabSet.has(i);
+    const wEl = document.getElementById(`wt-${i}`) as HTMLInputElement | null;
+    if (wEl) wEl.value = String(spec.weights[i]);
+  }
+}
 
 function loadPolytope(spec: PolytopeSpec, name: string, presetId?: string): void {
   const graph = buildPolytopeGraph(spec);
   currentGraph = graph;
   currentGo = new GoBoard(graph);
   currentModelName = name;
-  if (presetId) currentPresetId = presetId;
+  currentPresetId = presetId ?? "custom";
+  syncCustomInputs(spec);
 
   baseTubeRad = graph.defaultTubeRad;
   settings.tubeRad = baseTubeRad;
@@ -106,6 +134,13 @@ function loadPolytope(spec: PolytopeSpec, name: string, presetId?: string): void
 
   if (presetId) {
     history.replaceState(null, "", `#${presetId}`);
+  } else {
+    const stabStr = spec.vCogens
+      .filter((w) => w.length === 1)
+      .map((w) => w[0] + 1)
+      .join(",");
+    const hash = `custom=${spec.coxeter.join(",")}/${stabStr}/${spec.weights.join(",")}`;
+    history.replaceState(null, "", `#${hash}`);
   }
 }
 
@@ -132,11 +167,44 @@ function setTubeScaleExp(expVal: number): void {
   renderer.invalidateAccum();
 }
 
+function toggleTrailStyle(style: TrailStyle): void {
+  if (currentTrail && currentTrail.style === style) {
+    currentTrail = null;
+  } else {
+    currentTrail = new TrailSystem(style);
+  }
+  renderer.invalidateAccum();
+  syncUI();
+}
+
+function doExportStl(): void {
+  const buf = exportBinarySTL(currentGraph, currentGo, animator.theta, settings);
+  triggerDownload(
+    new Blob([buf], { type: "application/octet-stream" }),
+    `jenn3d_${currentPresetId}.stl`,
+  );
+}
+
+function doExportGraph(): void {
+  const txt = exportGraphText(currentGraph);
+  triggerDownload(
+    new Blob([txt], { type: "text/plain;charset=utf-8" }),
+    `jenn3d_${currentPresetId}.graph`,
+  );
+}
+
 function syncUI(): void {
+  document.body.classList.toggle("dark-hud", settings.reverseColors);
   document.querySelectorAll<HTMLButtonElement>("[data-toggle]").forEach((btn) => {
     const key = btn.dataset.toggle as keyof RenderSettings;
     btn.classList.toggle("active", Boolean(settings[key]));
   });
+  document.querySelectorAll<HTMLButtonElement>("[data-trail]").forEach((btn) => {
+    btn.classList.toggle("active", currentTrail?.style === btn.dataset.trail);
+  });
+  document
+    .getElementById("btn-pause-trail")
+    ?.classList.toggle("active", Boolean(currentTrail?.paused));
   btnPause.classList.toggle("active", paused);
   btnPause.textContent = paused ? "Resume" : "Pause";
   btnDrift.classList.toggle("active", !animator.stopped);
@@ -149,6 +217,7 @@ function syncUI(): void {
   sliderAperture.value = String(settings.apertureSize);
   valFocus.textContent = settings.focusDepth.toFixed(2);
   sliderFocus.value = String(settings.focusDepth);
+  valCoating.textContent = settings.coating.toFixed(3);
 }
 
 // Build searchable model family accordion
@@ -289,6 +358,15 @@ document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
         break;
       case "flyFwd": animator.accelFwd(0.1); break;
       case "flyBack": animator.accelFwd(-0.1); break;
+      case "breakTrail":
+        if (currentTrail) {
+          currentTrail.active = !currentTrail.active;
+          if (currentTrail.active) currentTrail.newTrail();
+        }
+        break;
+      case "pauseTrail":
+        if (currentTrail) currentTrail.paused = !currentTrail.paused;
+        break;
       case "flipVisibility":
         settings.drawVerts = !settings.drawVerts;
         settings.drawEdges = !settings.drawEdges;
@@ -325,11 +403,35 @@ document.getElementById("btn-go-fwd")!.addEventListener("click", () => {
   renderer.invalidateAccum();
 });
 
+// Trail style buttons
+document.querySelectorAll<HTMLButtonElement>("[data-trail]").forEach((btn) => {
+  btn.addEventListener("click", () => toggleTrailStyle(btn.dataset.trail as TrailStyle));
+});
+
+// STL & Graph export buttons
+document.getElementById("btn-export-stl")!.addEventListener("click", doExportStl);
+document.getElementById("btn-export-graph")!.addEventListener("click", doExportGraph);
+document.getElementById("btn-coat-plus")!.addEventListener("click", () => {
+  settings.coating = Math.min(1.0, settings.coating * 1.4);
+  syncUI();
+});
+document.getElementById("btn-coat-minus")!.addEventListener("click", () => {
+  settings.coating = Math.max(0.002, settings.coating / 1.4);
+  syncUI();
+});
+
 // PNG capture buttons
 document.querySelectorAll<HTMLButtonElement>("[data-capture]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const scale = parseInt(btn.dataset.capture!, 10) || 1;
-    const url = renderer.captureDataUrl(animator, settings, scale, performance.now() * 0.001);
+    const trailData = currentTrail ? currentTrail.buildRenderData(animator.time) : null;
+    const url = renderer.captureDataUrl(
+      animator,
+      settings,
+      scale,
+      performance.now() * 0.001,
+      trailData,
+    );
     const a = document.createElement("a");
     a.href = url;
     a.download = `jenn3d_${currentPresetId}_${scale}x.png`;
@@ -589,7 +691,26 @@ window.addEventListener("keydown", (e) => {
     case "S": animator.speedUp(); break;
     case "D": animator.toggleDrifting(); break;
     case "y": animator.toggleFlying(); break;
+    case "t": toggleTrailStyle("ribbon"); break;
+    case "T":
+      if (currentTrail) {
+        currentTrail.active = !currentTrail.active;
+        if (currentTrail.active) currentTrail.newTrail();
+      }
+      break;
+    case "g": doExportStl(); break;
+    case "G": doExportGraph(); break;
     case "m": animator.shiftChannels(); break;
+    case "X":
+      settings.motionBlur = false;
+      settings.reverseColors = false;
+      settings.highContrast = false;
+      settings.inStereo = false;
+      settings.apertureSize = 0.01;
+      settings.focusDepth = -0.5;
+      currentTrail = null;
+      renderer.invalidateAccum();
+      break;
     case "x":
       animator.reset();
       renderer.xCenter = 0;
@@ -627,11 +748,57 @@ function handleResize(): void {
 window.addEventListener("resize", handleResize);
 handleResize();
 
-// Startup: load model from URL hash or default to the iconic 120-cell!
+// Startup: load model from URL hash (preset slug or custom=c1..c6/stab/weights) or default to 120-cell
 buildModelList();
-const hashId = window.location.hash.replace(/^#/, "");
-const initialPreset = MODEL_BY_ID.get(hashId) ?? MODEL_BY_ID.get("120-cell")!;
-loadPreset(initialPreset);
+function loadFromHash(): boolean {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return false;
+  if (hash.startsWith("custom=")) {
+    try {
+      const parts = hash.slice(7).split("/");
+      const cx = parts[0].split(",").map(Number);
+      if (cx.length === 6 && cx.every((n) => n >= 2 && n <= 12)) {
+        const stabNums = parts[1] ? parts[1].split(",").filter(Boolean).map(Number) : [];
+        const stabSet = new Set(stabNums.map((n) => n - 1));
+        const vCogens: number[][] = [];
+        const eGens: number[][] = [];
+        for (let i = 0; i < 4; ++i) {
+          if (stabSet.has(i)) vCogens.push([i]);
+          else eGens.push([i]);
+        }
+        const fGens: number[][] = [];
+        for (let i = 0; i < 4; ++i) {
+          for (let j = i + 1; j < 4; ++j) fGens.push([i, j]);
+        }
+        const wt = parts[2] ? parts[2].split(",").map(Number) : [1, 1, 1, 1];
+        loadPolytope(
+          {
+            coxeter: cx as [number, number, number, number, number, number],
+            gens: [[0], [1], [2], [3]],
+            vCogens,
+            eGens,
+            fGens,
+            weights: (wt.length === 4 ? wt : [1, 1, 1, 1]) as [number, number, number, number],
+          },
+          `Custom [${cx.join(",")}]`,
+        );
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  const preset = MODEL_BY_ID.get(hash);
+  if (preset) {
+    loadPreset(preset);
+    return true;
+  }
+  return false;
+}
+
+if (!loadFromHash()) {
+  loadPreset(MODEL_BY_ID.get("120-cell")!);
+}
 animator.kickAmbientDrift();
 // Collapse panel by default on narrow screens so polytope shines full-screen
 if (window.innerWidth < 900) {
@@ -660,9 +827,13 @@ function tick(now: number): void {
 
   if (!paused) {
     animator.drift(dt);
+    if (currentTrail) {
+      currentTrail.addPoint(animator.theta, animator.time);
+    }
   }
 
-  renderer.render(animator, settings, paused, now * 0.001);
+  const trailData = currentTrail ? currentTrail.buildRenderData(animator.time) : null;
+  renderer.render(animator, settings, paused, now * 0.001, trailData);
   requestAnimationFrame(tick);
 }
 
