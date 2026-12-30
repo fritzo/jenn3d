@@ -21,7 +21,7 @@ import {
 } from "../math/linalg.ts";
 import type { PolytopeGraph } from "../math/todd_coxeter.ts";
 import type { GoBoard } from "../math/go_game.ts";
-import { Animator, TWIST_ANGLE } from "../math/animation.ts";
+import { Animator } from "../math/animation.ts";
 import {
   buildFaceMesh,
   buildRibbonTemplate,
@@ -67,6 +67,7 @@ export interface RenderSettings {
   reverseColors: boolean;
   apertureSize: number;
   focusDepth: number;
+  eyeSeparation: number;
   tubeRad: number;
   coating: number;
 }
@@ -769,7 +770,7 @@ export class JennRenderer {
     let theta = animator.theta;
     if (settings.inStereo) {
       theta = animator.twistTheta(
-        cssX > halfW ? TWIST_ANGLE : -TWIST_ANGLE,
+        cssX > halfW ? settings.eyeSeparation : -settings.eyeSeparation,
         this.tmpMat2,
       );
     }
@@ -998,9 +999,9 @@ export class JennRenderer {
     if (settings.inStereo) {
       const halfW = Math.floor(this.width / 2);
 
-      // Right eye (left half - cross-eyed stereo matching projection.C)
+      // Right eye (left half - cross-eyed stereo when eyeSeparation > 0, parallel when < 0)
       gl.viewport(0, 0, halfW, this.height);
-      const rightTheta = animator.twistTheta(-TWIST_ANGLE, this.tmpMat2);
+      const rightTheta = animator.twistTheta(-settings.eyeSeparation, this.tmpMat2);
       mat4Mult(this.tiltMat, rightTheta, this.viewTheta);
       this.drawPolytopePass(
         this.viewTheta,
@@ -1015,7 +1016,7 @@ export class JennRenderer {
 
       // Left eye (right half)
       gl.viewport(halfW, 0, this.width - halfW, this.height);
-      const leftTheta = animator.twistTheta(TWIST_ANGLE, this.tmpMat2);
+      const leftTheta = animator.twistTheta(settings.eyeSeparation, this.tmpMat2);
       mat4Mult(this.tiltMat, leftTheta, this.viewTheta);
       this.drawPolytopePass(
         this.viewTheta,

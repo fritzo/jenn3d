@@ -25,7 +25,7 @@ const ACCEL_FACTOR = 4.0;
 const MIN_RADIUS = 0.1;
 const MAX_RADIUS = 100.0;
 
-export const TWIST_ANGLE = 0.05;
+export const TWIST_ANGLE = 0.0625;
 
 export class Animator {
   // Position, equilibrium center, angular velocity, equilibrium velocity

@@ -4,7 +4,7 @@
  * and floating HUD controls.
  */
 
-import { Animator } from "./math/animation.ts";
+import { Animator, TWIST_ANGLE } from "./math/animation.ts";
 import {
   FKEY_SHORTCUTS,
   MODEL_BY_ID,
@@ -49,6 +49,7 @@ const settings: RenderSettings = {
   reverseColors: false,
   apertureSize: 0.01,
   focusDepth: -0.5,
+  eyeSeparation: TWIST_ANGLE,
   tubeRad: 0.04,
   coating: 0.05,
 };
@@ -83,6 +84,8 @@ const sliderAperture = document.getElementById("slider-aperture") as HTMLInputEl
 const valAperture = document.getElementById("val-aperture")!;
 const sliderFocus = document.getElementById("slider-focus") as HTMLInputElement;
 const valFocus = document.getElementById("val-focus")!;
+const sliderEyeSep = document.getElementById("slider-eye-sep") as HTMLInputElement;
+const valEyeSep = document.getElementById("val-eye-sep")!;
 const valSpeed = document.getElementById("val-speed")!;
 const valCoating = document.getElementById("val-coating")!;
 const helpModal = document.getElementById("help-modal")!;
@@ -217,6 +220,10 @@ function syncUI(): void {
   sliderAperture.value = String(settings.apertureSize);
   valFocus.textContent = settings.focusDepth.toFixed(2);
   sliderFocus.value = String(settings.focusDepth);
+  const sep = settings.eyeSeparation;
+  const sepMode = Math.abs(sep) < 1e-4 ? "" : sep > 0 ? " (cross)" : " (parallel)";
+  valEyeSep.textContent = `${sep > 0 ? "+" : ""}${sep.toFixed(3)}${sepMode}`;
+  sliderEyeSep.value = String(sep);
   valCoating.textContent = settings.coating.toFixed(3);
 }
 
@@ -321,6 +328,11 @@ sliderFocus.addEventListener("input", () => {
   renderer.invalidateAccum();
   syncUI();
 });
+sliderEyeSep.addEventListener("input", () => {
+  settings.eyeSeparation = parseFloat(sliderEyeSep.value);
+  renderer.invalidateAccum();
+  syncUI();
+});
 
 // Top quick buttons
 btnPause.addEventListener("click", () => {
@@ -382,6 +394,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
         settings.inStereo = false;
         settings.apertureSize = 0.01;
         settings.focusDepth = -0.5;
+        settings.eyeSeparation = TWIST_ANGLE;
         renderer.invalidateAccum();
         break;
       case "fullscreen":
@@ -708,6 +721,7 @@ window.addEventListener("keydown", (e) => {
       settings.inStereo = false;
       settings.apertureSize = 0.01;
       settings.focusDepth = -0.5;
+      settings.eyeSeparation = TWIST_ANGLE;
       currentTrail = null;
       renderer.invalidateAccum();
       break;

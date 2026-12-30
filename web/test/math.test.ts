@@ -225,6 +225,7 @@ test("Binary STL and Graph exporters produce valid output", () => {
     reverseColors: false,
     apertureSize: 0.01,
     focusDepth: -0.5,
+    eyeSeparation: 0.0625,
     tubeRad: graph.defaultTubeRad,
     coating: 0.05,
   });
