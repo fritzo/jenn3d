@@ -226,14 +226,11 @@ export class Animator {
     }
   }
 
-  /** Give the polytope a gentle initial ambient drift on startup. */
+  /** Give the polytope a gentle initial spin around the vertical axis (near travels left). */
   kickAmbientDrift(): void {
-    this.omega[0 * 4 + 2] = 0.14;
-    this.omega[2 * 4 + 0] = -0.14;
-    this.omega[1 * 4 + 3] = 0.09;
-    this.omega[3 * 4 + 1] = -0.09;
-    this.omega[0 * 4 + 3] = 0.06;
-    this.omega[3 * 4 + 0] = -0.06;
+    mat4Zero(this.omega);
+    this.omega[0 * 4 + 2] = -0.15;
+    this.omega[2 * 4 + 0] = 0.15;
     mat4Copy(this.omega, this.omega0);
     this.stopped = false;
   }
